@@ -62,6 +62,7 @@ export const CambioUbicacionTelaScreen: FC<props> = () => {
     const locationInputRef = useRef<TextInput>(null)
     const scanRef = useRef<TextInput>(null)
     const [isLoading, setIsLoading] = useState(false) // Corregido camelCase
+    const registrandoRef = useRef(false) // candado contra doble registro (se actualiza sin esperar un render)
 
     /* --------------------------- Handlers --------------------------- */
 
@@ -258,7 +259,7 @@ export const CambioUbicacionTelaScreen: FC<props> = () => {
             setIsLoading(false)
             requestAnimationFrame(() => scanRef.current?.focus())
         }
-    }, [rolloInput, rolloPendiente, validarEtiquetas, isLoading])
+    }, [rolloInput, rolloPendiente, validarEtiquetas, isLoading, escaneados, almacenDestino, ubicacionDestino])
 
     // Permite cancelar manualmente una verificación en curso si el usuario se equivocó de rollo
     const cancelarValidacionPendiente = useCallback(() => {
@@ -300,14 +301,40 @@ export const CambioUbicacionTelaScreen: FC<props> = () => {
     }, [escaneados.length, isLoading])
 
     const registrarCambio = useCallback(async () => {
-        if (escaneados.length === 0 || !ubicacionDestino.trim() || isLoading) return
-        const codigosEscaneados = escaneados.map((item) => item.ro).join(',')
-        const resp = await ValidarExistenciaRolloEndiario(codigosEscaneados);
-        if (resp.esDuplicado) {
-            setDiariosDuplicados(resp.diarios || [])
-            Alert.alert('Rollo duplicado', resp.mensaje)
+        // Candado síncrono: evita que dos toques rápidos abran dos confirmaciones y creen dos diarios
+        if (escaneados.length === 0 || !ubicacionDestino.trim() || isLoading || registrandoRef.current) return
+        registrandoRef.current = true
+        const liberar = () => { registrandoRef.current = false }
+
+        // Validar cada rollo por separado: el SP recibe un solo número de serie
+        let rollosEnDiario: { ro: string; diarios: DiarioDuplicado[] }[] = []
+        setIsLoading(true)
+        try {
+            const validaciones = await Promise.all(
+                escaneados.map(async (item) => ({ ro: item.ro, resp: await ValidarExistenciaRolloEndiario(item.ro) }))
+            )
+            rollosEnDiario = validaciones
+                .filter((v) => v.resp?.esDuplicado)
+                .map((v) => ({ ro: v.ro, diarios: v.resp.diarios || [] }))
+        } catch (error) {
+            setIsLoading(false)
+            liberar()
+            Alert.alert('Error de Red', 'No se pudo validar si los rollos ya están en un diario abierto. Intenta de nuevo.')
             return
         }
+        setIsLoading(false)
+
+        if (rollosEnDiario.length > 0) {
+            const diarios = rollosEnDiario.flatMap((r) => r.diarios)
+            setDiariosDuplicados(diarios.filter((d, i) => diarios.findIndex((x) => x.numeroDiario === d.numeroDiario) === i))
+            liberar()
+            Alert.alert(
+                'Rollos ya en un diario abierto',
+                `Estos rollos ya están en un diario abierto y no se pueden registrar otra vez:\n${rollosEnDiario.map((r) => r.ro).join(', ')}\n\nQuítalos de la lista para continuar.`
+            )
+            return
+        }
+
         const sitioDestino = almacenDestino === '21' ? '1' : almacenDestino === '50' ? '1S' : 'Desconocido'
         const payload = escaneados.map((item) => ({
             CodigoBarraRollo: item.ro,
@@ -320,48 +347,65 @@ export const CambioUbicacionTelaScreen: FC<props> = () => {
             Cantidad: item.medida?.toString() || '0'
         }))
 
+        const limpiarTodo = () => {
+            setEscaneados([])
+            setDiariosDuplicados([])
+            setUbicacionDestino('')
+            setEstadoUbicacion('idle')
+            requestAnimationFrame(() => locationInputRef.current?.focus())
+        }
+
         try {
             Alert.alert(
                 'Confirmar Registro',
                 `¿Deseas registrar el cambio de ubicación para ${escaneados.length} rollo(s)?`,
                 [
-                    { text: 'Cancelar', style: 'cancel' },
+                    { text: 'Cancelar', style: 'cancel', onPress: liberar },
                     {
                         text: 'Confirmar',
                         onPress: async () => {
                             try {
                                 setIsLoading(true)
-                                const res = await WMSApiUbicacionRollos.post('RegistrarCambioUbicacionRollos', payload)
+                                const res = await WMSApiUbicacionRollos.post<string>('RegistrarCambioUbicacionRollos', payload)
+                                const mensaje = typeof res.data === 'string' ? res.data : ''
 
-                                if (res.data && res.data.startsWith('S ')) {
-                                    Alert.alert('Éxito', res.data || 'Movimiento de rollos registrado correctamente.', [
-                                        {
-                                            text: 'Aceptar',
-                                            onPress: () => {
-                                                setEscaneados([])
-                                                setUbicacionDestino('')
-                                                setEstadoUbicacion('idle')
-                                                requestAnimationFrame(() => locationInputRef.current?.focus())
-                                            }
-                                        }
-                                    ])
+                                if (mensaje.startsWith('S ')) {
+                                    Alert.alert('Éxito', mensaje, [{ text: 'Aceptar', onPress: limpiarTodo }])
+                                } else if (mensaje.startsWith('W ')) {
+                                    // El diario SÍ se creó con parte de los rollos. Solo se dejan en la lista
+                                    // los rollos que fallaron, para no volver a mandar los que ya quedaron en el diario.
+                                    const fallidos = new Set(
+                                        (mensaje.match(/Rollo \S+?:/g) || []).map((m) => m.slice(6, -1))
+                                    )
+                                    setEscaneados((prev) => prev.filter((r) => fallidos.has(r.ro)))
+                                    Alert.alert(
+                                        'Diario creado con observaciones',
+                                        `${mensaje}\n\nEn la lista quedan solo los rollos que no se agregaron. Revisa el diario en "Diarios Abiertos" antes de volver a registrarlos.`
+                                    )
                                 } else {
-                                    Alert.alert('Error en Registro', res.data || 'No se pudo procesar el diario en el sistema.')
+                                    Alert.alert('Error en Registro', mensaje || 'No se pudo procesar el diario en el sistema.')
                                 }
                             } catch (error) {
-                                Alert.alert('Error de Red', 'Hubo un fallo al intentar registrar los movimientos en el servidor.')
+                                // La respuesta no llegó, pero el servidor pudo haber creado el diario igual.
+                                Alert.alert(
+                                    'Sin respuesta del servidor',
+                                    'No se recibió la respuesta. Es posible que el diario SÍ se haya creado.\n\nRevisa en "Diarios Abiertos" antes de volver a registrar. Si intentas de nuevo, el sistema bloqueará los rollos que ya estén en un diario.'
+                                )
                             } finally {
                                 setIsLoading(false)
+                                liberar()
                             }
                         }
                     }
-                ]
+                ],
+                { cancelable: false }
             )
         } catch (error) {
             Alert.alert('Error', 'Sucedió un problema inesperado al preparar los datos.')
             setIsLoading(false)
+            liberar()
         }
-    }, [escaneados, ubicacionDestino, isLoading])
+    }, [escaneados, ubicacionDestino, almacenDestino, isLoading])
 
     /* ----------------------- Llamadas al API --------------------- */
 
