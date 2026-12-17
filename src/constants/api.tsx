@@ -11,6 +11,9 @@ const URLAuditoriaInterna = 'http://10.100.2.17:8095/api/IM_WMS_AuditoriaInterna
 //const URLAuditoriaInterna = 'http://localhost:13274/api/IM_WMS_AuditoriaInterna/'//Dev
 const URLEtiquetaUnidad = 'http://10.100.2.17:8095/api/IM_WMS_EtiquetaUnidad/'//produccion
 //const URLEtiquetaUnidad = 'http://localhost:13274/api/IM_WMS_EtiquetaUnidad/'//Dev
+const URLFlota = 'http://10.100.2.17:8095/api/IM_WMS_Flota/'//produccion 10.100.2.17:8095 --prueba 8096
+//const URLFlota = 'http://10.100.2.17:8096/api/IM_WMS_Flota/'//prueba
+//const URLFlota = 'http://localhost:13274/api/IM_WMS_Flota/'//Dev
 //const WMSURLRecepcionYUbicacionAx = 'http://localhost:13274/api/WMSRecepcionYUbicacionAX/'//dev
 //const URLDiseñoEtiquetas = 'http://localhost:13274/api/WMS_DiseñoEtiqueta/'//Dev
 //const URLUbicacionRollos = 'http://localhost:13274/api/WMS_UbicacionRollos/'//Dev
@@ -18,4 +21,4 @@ const URLEtiquetaUnidad = 'http://10.100.2.17:8095/api/IM_WMS_EtiquetaUnidad/'//
 //const WMSUrl = 'http://localhost:13274/api/WMS/'//Dev
 
 // const WMSMB = 'http://localhost:13274/api/WMSMB/'
-export { WMSUrl,WMSUrlCaex ,WMSMB, WMSSerigrafia,URLUbicacionRollos,WMSURLRecepcionYUbicacionAx,URLDiseñoEtiquetas,URLAuditoriaInterna,URLEtiquetaUnidad};
+export { WMSUrl,WMSUrlCaex ,WMSMB, WMSSerigrafia,URLUbicacionRollos,WMSURLRecepcionYUbicacionAx,URLDiseñoEtiquetas,URLAuditoriaInterna,URLEtiquetaUnidad,URLFlota};

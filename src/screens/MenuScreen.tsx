@@ -27,6 +27,7 @@ const TODAS_LAS_PANTALLAS: ScreensInterface[] = [
     { Name: 'Guias de Transporte', Screen: 'GuiasTrasportesScreen', image: require('../assets/GuiaTransporte.png') },
     { Name: 'Gestion Serigrafia', Screen: 'MenuGestionSerigrafiaScreen', image: require('../assets/SerigrafiaPng.png') },
     { Name: 'Diseño e Impresión de Etiquetas', Screen: 'DiseñoEtiquetasEImpresionModule', image: require('../assets/ModuloDiseñoEtiqueta.png') },
+    { Name: 'Flota', Screen: 'FlotaInicioScreen', image: require('../assets/Flota.png') },
 ];
 
 type props = StackScreenProps<RootStackParams, "MenuScreen">
@@ -89,7 +90,7 @@ export const MenuScreen: FC<props> = ({ navigation }) => {
                     <TouchableOpacity onPress={() => navigation.navigate(item.Screen)} style={{ alignItems: 'center' }}>
                         <Image
                             source={item.image}
-                            style={{ width: item.Name === 'Diseño e Impresión de Etiquetas' ? 190 : 100, height: 120, resizeMode: 'contain' }}
+                            style={{ width: item.Name === 'Diseño e Impresión de Etiquetas' ? 190 : item.Name === 'Flota' ? 150 : 100, height: 120, resizeMode: 'contain' }}
                         />
                         <Text style={{ color: navy, textAlign: 'center' }}>{item.Name}</Text>
                     </TouchableOpacity>

@@ -103,6 +103,17 @@ import { DiseñoEtiquetasEImpresionModule } from '../screens/MenuModulos/Diseño
 import { EtiquetaUnidadScreen } from '../screens/ModuloDiseñoEtiquetaAImprimir/EtiquetaUnidad/EtiquetaUnidadScreen';
 import { ConsultaDiairosAbiertosScreen } from '../screens/ModuloTela/DiariosAbiertos/ConsultaDiariosAbiertos';
 import { DetalleDiarioMovimientoScreen } from '../screens/ModuloTela/DiariosAbiertos/ConsultaDetalleDiarioMovimiento';
+import { FlotaInicioScreen } from '../screens/Flota/FlotaInicioScreen';
+import { FlotaCamionScreen } from '../screens/Flota/FlotaCamionScreen';
+import { FlotaMantenimientoScreen } from '../screens/Flota/FlotaMantenimientoScreen';
+import { FlotaMantenimientoExitoScreen } from '../screens/Flota/FlotaMantenimientoExitoScreen';
+import { FlotaChecklistScreen } from '../screens/Flota/FlotaChecklistScreen';
+import { FlotaChecklistResultadoScreen } from '../screens/Flota/FlotaChecklistResultadoScreen';
+import { FlotaComprobanteScreen } from '../screens/Flota/FlotaComprobanteScreen';
+import { FlotaCombustibleScreen } from '../screens/Flota/FlotaCombustibleScreen';
+import { FlotaCombustibleExitoScreen } from '../screens/Flota/FlotaCombustibleExitoScreen';
+import { FlotaReportarFallaScreen } from '../screens/Flota/FlotaReportarFallaScreen';
+import { FlotaChecklistResultadoParams, FlotaCombustibleExitoParams, FlotaComprobanteParams, FlotaMantenimientoExitoParams } from '../interfaces/Flota/FlotaInterface';
 export type RootStackParams = {
     LoginScreen: undefined,
     MenuScreen: undefined,
@@ -208,7 +219,18 @@ export type RootStackParams = {
     DiseñoEtiquetasEImpresionModule: undefined,
     EtiquetaUnidadScreen: undefined,
     ConsultaDiairosAbiertosScreen: undefined,
-    DetalleDiarioMovimientoScreen: undefined
+    DetalleDiarioMovimientoScreen: undefined,
+    // Flota de camiones (motorista)
+    FlotaInicioScreen: { forzarBusqueda?: boolean } | undefined,
+    FlotaCamionScreen: { camionId: number, aviso?: string },
+    FlotaMantenimientoScreen: { camionId: number, usarBorrador?: boolean },
+    FlotaMantenimientoExitoScreen: FlotaMantenimientoExitoParams,
+    FlotaChecklistScreen: { camionId: number },
+    FlotaChecklistResultadoScreen: FlotaChecklistResultadoParams,
+    FlotaComprobanteScreen: FlotaComprobanteParams,
+    FlotaCombustibleScreen: { camionId: number },
+    FlotaCombustibleExitoScreen: FlotaCombustibleExitoParams,
+    FlotaReportarFallaScreen: { camionId: number }
 }
 
 const Stack = createStackNavigator<RootStackParams>();
@@ -360,6 +382,18 @@ export const Navigation = () => {
             <Stack.Screen name='DiseñoEtiquetasEImpresionModule' options={{ title: 'DiseñoEtiquetasEImpresionModule' }} component={DiseñoEtiquetasEImpresionModule} />
             <Stack.Screen name='DiseñoParaImprimirEtiquetasUbicacionScreen' options={{ title: 'DiseñoParaImprimirEtiquetasUbicacionScreen' }} component={DiseñoParaImprimirEtiquetasUbicacionScreen} />
             <Stack.Screen name='EtiquetaUnidadScreen' options={{ title: 'EtiquetaUnidadScreen' }} component={EtiquetaUnidadScreen} />
+
+            {/* Flota de camiones */}
+            <Stack.Screen name='FlotaInicioScreen' options={{ title: 'FlotaInicioScreen' }} component={FlotaInicioScreen} />
+            <Stack.Screen name='FlotaCamionScreen' options={{ title: 'FlotaCamionScreen' }} component={FlotaCamionScreen} />
+            <Stack.Screen name='FlotaMantenimientoScreen' options={{ title: 'FlotaMantenimientoScreen' }} component={FlotaMantenimientoScreen} />
+            <Stack.Screen name='FlotaMantenimientoExitoScreen' options={{ title: 'FlotaMantenimientoExitoScreen', gestureEnabled: false }} component={FlotaMantenimientoExitoScreen} />
+            <Stack.Screen name='FlotaChecklistScreen' options={{ title: 'FlotaChecklistScreen' }} component={FlotaChecklistScreen} />
+            <Stack.Screen name='FlotaChecklistResultadoScreen' options={{ title: 'FlotaChecklistResultadoScreen', gestureEnabled: false }} component={FlotaChecklistResultadoScreen} />
+            <Stack.Screen name='FlotaComprobanteScreen' options={{ title: 'FlotaComprobanteScreen' }} component={FlotaComprobanteScreen} />
+            <Stack.Screen name='FlotaCombustibleScreen' options={{ title: 'FlotaCombustibleScreen' }} component={FlotaCombustibleScreen} />
+            <Stack.Screen name='FlotaCombustibleExitoScreen' options={{ title: 'FlotaCombustibleExitoScreen', gestureEnabled: false }} component={FlotaCombustibleExitoScreen} />
+            <Stack.Screen name='FlotaReportarFallaScreen' options={{ title: 'FlotaReportarFallaScreen' }} component={FlotaReportarFallaScreen} />
 
         </Stack.Navigator>
     )

@@ -2,6 +2,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Flota: fotos de comprobantes y fallas (react-native-image-picker, launchCamera). Se pide en tiempo de ejecucion -->
+    <uses-permission android:name="android.permission.CAMERA" />
 
 
     <application
