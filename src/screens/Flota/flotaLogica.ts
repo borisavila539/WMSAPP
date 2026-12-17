@@ -184,6 +184,10 @@ export const MENSAJE_SIN_WIFI = 'Sin conexión. Quedó guardado en este equipo; 
 // §8: confirmacion al guardar un mantenimiento sin foto del comprobante
 export const MENSAJE_SIN_COMPROBANTE = 'Se guardará como pendiente de comprobante. Podrá agregar la foto después desde la ficha del camión.'
 
+// 2026-12-17: la foto de la falla es opcional. Primer toque sin foto avisa; el segundo guarda (confirmacion en dos toques,
+// sin un modal encima del editor de falla).
+export const MENSAJE_FALLA_SIN_FOTO = 'Sin foto: la falla quedará pendiente de foto y podrá agregarla después desde la ficha del camión. Toque de nuevo para guardar sin foto.'
+
 // Una foto del borrador ya no existe en el equipo (Android limpio la cache de la camara antes del reintento).
 // Se lanza ANTES de enviar y se interpreta como validacion: no es falta de WiFi, hay que volver a tomarla.
 export const CODIGO_FOTO_NO_DISPONIBLE = 'FOTO_NO_DISPONIBLE'
@@ -564,11 +568,11 @@ export const comentarioFalla = (r: RespuestaLocal): string => {
     return [chip, detalle].filter(x => x.length > 0).join(' · ').substring(0, MAX_COMENTARIO_FALLA)
 }
 
-// Falla nueva: foto 1-3 + comentario (chip o texto) + gravedad; SiempreNoCircular obliga NO_CIRCULAR (C22/C27a)
+// Falla nueva: foto 0-3 (opcional desde 2026-12-17: se agrega después desde la ficha) + comentario (chip o texto) + gravedad;
+// SiempreNoCircular obliga NO_CIRCULAR (C22/C27a)
 export const validarFallaChecklist = (item: FlotaChecklistItemFormDto, r: RespuestaLocal): string | null => {
     if (r.sigue) return null
     const fotos = r.fotos ?? []
-    if (fotos.length === 0) return 'Falta la foto de la falla.'
     if (fotos.length > MAX_FOTOS_FALLA) return `Máximo ${MAX_FOTOS_FALLA} fotos por falla.`
     if (comentarioFalla(r).length === 0) return r.chip === 'Otro' ? 'Escriba qué tiene.' : 'Elija qué tiene o escríbalo.'
     if ((r.detalle ?? '').length > MAX_DETALLE_FALLA) return `El detalle admite hasta ${MAX_DETALLE_FALLA} caracteres.`
@@ -941,7 +945,6 @@ export interface FormularioReportarFalla {
 
 export const validarReportarFalla = (f: FormularioReportarFalla, item: FlotaChecklistItemFormDto | null): string | null => {
     if (!f.otra && !item) return 'Elija qué parte falla.'
-    if (f.fotos.length === 0) return 'Falta la foto de la falla.'
     if (f.fotos.length > MAX_FOTOS_FALLA) return `Máximo ${MAX_FOTOS_FALLA} fotos por falla.`
     if (f.otra) {
         if (f.descripcion.trim().length === 0) return 'Describa la falla.'

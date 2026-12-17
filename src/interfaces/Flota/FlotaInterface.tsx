@@ -22,7 +22,7 @@ export type CorreoEstado = 'NO_APLICA' | 'PENDIENTE' | 'ENCOLADO' | 'ENVIADO' | 
 // C27c: formas de pago fijas (CHECK en la tabla)
 export type FormaPago = 'EFECTIVO' | 'TARJETA_EMPRESA' | 'VALE'
 // Destino de AgregarArchivo (C17 + A2): MANTENIMIENTO o COMBUSTIBLE (carga)
-export type DestinoArchivo = 'MANTENIMIENTO' | 'COMBUSTIBLE'
+export type DestinoArchivo = 'MANTENIMIENTO' | 'COMBUSTIBLE' | 'FALLA'   // FALLA: referenciaId = FallaId (2026-12-17)
 
 // ---------------------------------------------------------------- Camion y motorista
 export interface FlotaCamionDto {

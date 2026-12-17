@@ -15,7 +15,7 @@ import {
     FlotaChecklistDetalleDto, FlotaChecklistFormularioDto, FlotaChecklistItemFormDto, GravedadFalla, ResultadoChecklist
 } from '../../interfaces/Flota/FlotaInterface'
 import {
-    CHIPS_FALLA, MAX_DETALLE_FALLA, MAX_FOTOS_FALLA, MENSAJE_SIN_WIFI, RespuestaLocal, RespuestasLocales,
+    CHIPS_FALLA, MAX_DETALLE_FALLA, MAX_FOTOS_FALLA, MENSAJE_FALLA_SIN_FOTO, MENSAJE_SIN_WIFI, RespuestaLocal, RespuestasLocales,
     agruparItems, armarRequestChecklist, banderaConfirmacion, borradoresChecklistViejos, claveBorradorChecklist,
     conservarRespuestas, conteoRespuestas, fallasDelChecklist, fallasGrupo, formatoDiaMes, formatoHora, formatoKm, formatoMiles,
     fotosChecklist, generarClaveCliente, gravedadInicial, interpretarError, marcarGrupoOk, mensajeSalto, pendientesGrupo,
@@ -76,6 +76,7 @@ export const FlotaChecklistScreen: FC<props> = ({ navigation, route }) => {
     const [salida, setSalida] = useState<any>(null)
     const [editor, setEditor] = useState<EditorFalla | null>(null)
     const [avisoEditor, setAvisoEditor] = useState<AvisoFlota | null>(null)
+    const [sinFotoOk, setSinFotoOk] = useState<boolean>(false)   // 2026-12-17: segundo toque = guardar la falla sin foto
 
     const claveCliente = useRef<string>(generarClaveCliente())
     const terminado = useRef<boolean>(false)
@@ -235,6 +236,7 @@ export const FlotaChecklistScreen: FC<props> = ({ navigation, route }) => {
             : { respuesta: 'FALLA', gravedad: gravedadInicial(item), fotos: [] }
         if (item.siempreNoCircular) base.gravedad = 'NO_CIRCULAR'
         setAvisoEditor(null)
+        setSinFotoOk(false)
         setEditor({ item, r: base, anterior: actual })
     }
 
@@ -246,11 +248,17 @@ export const FlotaChecklistScreen: FC<props> = ({ navigation, route }) => {
             setAvisoEditor({ tipo: 'error', texto: error })
             return
         }
+        if (!editor.r.sigue && (editor.r.fotos ?? []).length === 0 && !sinFotoOk) {
+            setSinFotoOk(true)
+            setAvisoEditor({ tipo: 'alerta', texto: MENSAJE_FALLA_SIN_FOTO })
+            return
+        }
+        setSinFotoOk(false)
         setRespuestas(r => ({ ...r, [editor.item.itemId]: editor.r }))
         setEditor(null)
     }
 
-    // Cancelar una falla nueva deja el item sin marcar: nunca queda una falla sin foto
+    // Cancelar una falla nueva deja el item sin marcar
     const cancelarFalla = () => {
         if (!editor) return
         const { item, anterior } = editor
@@ -642,7 +650,7 @@ export const FlotaChecklistScreen: FC<props> = ({ navigation, route }) => {
                 </Aviso>
             }
             {validacion.itemsInvalidos.length > 0 &&
-                <Aviso aviso={{ tipo: 'alerta', texto: 'Hay fallas sin foto, sin comentario o sin gravedad. Edítelas antes de guardar.' }} />
+                <Aviso aviso={{ tipo: 'alerta', texto: 'Hay fallas sin comentario o sin gravedad. Edítelas antes de guardar.' }} />
             }
 
             <View style={[est.franja, { backgroundColor: previsto === 'NO_APTO' ? C.error : colPrevisto.fondo, borderWidth: 1, borderColor: colPrevisto.color }]}>
@@ -722,10 +730,10 @@ export const FlotaChecklistScreen: FC<props> = ({ navigation, route }) => {
                         <View style={est.contenido}>
                             <ScrollView contentContainerStyle={est.scroll} keyboardShouldPersistTaps='handled'>
                                 <Aviso aviso={avisoEditor} />
-                                <Text style={est.etiquetaCampo}>1. Foto de la falla <Text style={{ fontWeight: '400' }}>(obligatoria, hasta {MAX_FOTOS_FALLA})</Text></Text>
+                                <Text style={est.etiquetaCampo}>1. Foto de la falla <Text style={{ fontWeight: '400' }}>(opcional, hasta {MAX_FOTOS_FALLA})</Text></Text>
                                 <CapturaFotos
                                     fotos={editor.r.fotos ?? []}
-                                    onChange={fotos => { setEditor(e => e ? { ...e, r: { ...e.r, fotos } } : e); setAvisoEditor(null) }}
+                                    onChange={fotos => { setEditor(e => e ? { ...e, r: { ...e.r, fotos } } : e); setAvisoEditor(null); setSinFotoOk(false) }}
                                     max={MAX_FOTOS_FALLA}
                                     textoBoton='Tomar foto de la falla'
                                     onError={m => { reproducir('error'); setAvisoEditor({ tipo: 'error', texto: m }) }}
@@ -793,7 +801,7 @@ export const FlotaChecklistScreen: FC<props> = ({ navigation, route }) => {
                                 <Text style={est.botonSecundarioTexto}>Cancelar</Text>
                             </Pressable>
                             <Pressable style={[est.boton, est.botonPeligro]} onPress={guardarFalla}>
-                                <Text style={est.botonPrimarioTexto}>Guardar falla</Text>
+                                <Text style={est.botonPrimarioTexto}>{sinFotoOk && (editor.r.fotos ?? []).length === 0 ? 'Guardar sin foto' : 'Guardar falla'}</Text>
                             </Pressable>
                         </View>
                     </View>

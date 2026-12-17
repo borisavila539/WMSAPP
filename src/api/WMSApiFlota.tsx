@@ -99,7 +99,8 @@ export const flotaAgregarArchivo = (destino: DestinoArchivo, referenciaId: numbe
 // Cuantas fotos vigentes tiene ya el mantenimiento o la carga (GET Archivos). Sirve para no duplicar una foto
 // cuya subida llego al servidor pero la respuesta se perdio (timeout / WiFi).
 export const flotaContarArchivos = async (destino: DestinoArchivo, referenciaId: number): Promise<number> => {
-    const params = destino === 'COMBUSTIBLE' ? { cargaCombustibleId: referenciaId } : { mantenimientoId: referenciaId }
+    const params = destino === 'COMBUSTIBLE' ? { cargaCombustibleId: referenciaId }
+        : destino === 'FALLA' ? { fallaId: referenciaId } : { mantenimientoId: referenciaId }
     const r = await WMSApiFlota.get<FlotaRespuesta<unknown[]>>('Archivos', { params })
     return r.data.datos?.length ?? 0
 }

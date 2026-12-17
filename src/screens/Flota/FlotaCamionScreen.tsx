@@ -1,6 +1,6 @@
 // Flota · Pantalla del camion (mockup 3-6): estado del dia (checklist / NO APTO), fallas abiertas, servicios y documentos.
 // Acciones: Checklist de salida, Combustible, Mantenimiento y Reportar falla (Entrega 2, PLAN §9).
-// §8 / §9 A4: tarjeta de comprobantes pendientes (mantenimientos y cargas sin foto) con "Agregar foto" (FlotaComprobanteScreen).
+// §8 / §9 A4: tarjeta de pendientes de foto (mantenimientos, cargas y, desde 2026-12-17, fallas) con "Agregar foto" (FlotaComprobanteScreen).
 import { StackScreenProps } from '@react-navigation/stack'
 import { useFocusEffect } from '@react-navigation/native'
 import React, { FC, useCallback, useContext, useEffect, useState } from 'react'
@@ -89,7 +89,9 @@ export const FlotaCamionScreen: FC<props> = ({ navigation, route }) => {
     const fallas = ordenarFallas(estado?.fallasAbiertas ?? [])
     const pendientes = estado?.mantenimientosSinComprobante ?? []
     const cargasPendientes = estado?.cargasSinComprobante ?? []
-    const totalPendientes = pendientes.length + cargasPendientes.length
+    // 2026-12-17: fallas abiertas reportadas sin foto (la foto de la falla es opcional; se agrega aquí)
+    const fallasSinFoto = (estado?.fallasAbiertas ?? []).filter(f => (f.cantidadFotos ?? 0) === 0)
+    const totalPendientes = pendientes.length + cargasPendientes.length + fallasSinFoto.length
     const fallasCriticas = op?.fallasNoCircular ?? fallas.filter(f => f.gravedad === 'NO_CIRCULAR').length
     const noApto = op?.estadoOperativo === 'NO_APTO' || fallasCriticas > 0
     const checklistHecho = op ? op.checklistHoyId !== null : !!camion?.checklistHoyResultado
@@ -221,7 +223,7 @@ export const FlotaCamionScreen: FC<props> = ({ navigation, route }) => {
                                 </Aviso>
                             }
 
-                            {/* §8 / §9 A4: mantenimientos y cargas de combustible guardados sin foto del comprobante */}
+                            {/* §8 / §9 A4: mantenimientos y cargas sin foto del comprobante; fallas sin foto (2026-12-17) */}
                             {totalPendientes > 0 &&
                                 <View style={[est.tarjeta, { borderLeftWidth: 4, borderLeftColor: C.alerta, backgroundColor: C.alertaFondo, borderColor: C.alerta }]}>
                                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -229,11 +231,12 @@ export const FlotaCamionScreen: FC<props> = ({ navigation, route }) => {
                                         <Text style={[est.titulo, { color: C.alerta, marginLeft: 8, flex: 1 }]}>
                                             {[
                                                 pendientes.length > 0 ? `${pendientes.length} ${pendientes.length === 1 ? 'mantenimiento' : 'mantenimientos'}` : null,
-                                                cargasPendientes.length > 0 ? `${cargasPendientes.length} ${cargasPendientes.length === 1 ? 'carga' : 'cargas'} de combustible` : null
-                                            ].filter(Boolean).join(' y ')} sin comprobante
+                                                cargasPendientes.length > 0 ? `${cargasPendientes.length} ${cargasPendientes.length === 1 ? 'carga' : 'cargas'} de combustible` : null,
+                                                fallasSinFoto.length > 0 ? `${fallasSinFoto.length} ${fallasSinFoto.length === 1 ? 'falla' : 'fallas'}` : null
+                                            ].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')} sin foto
                                         </Text>
                                     </View>
-                                    <Text style={[est.terciario, { marginTop: 4 }]}>Tome la foto de la factura para completarlo.</Text>
+                                    <Text style={[est.terciario, { marginTop: 4 }]}>Toque cada uno para tomar la foto y completarlo.</Text>
                                     {pendientes.map(m => (
                                         <FilaPendiente
                                             key={`m_${m.mantenimientoId}`}
@@ -266,6 +269,24 @@ export const FlotaCamionScreen: FC<props> = ({ navigation, route }) => {
                                             }}
                                         />
                                     ))}
+                                    {fallasSinFoto.map(fa => {
+                                        const t = filaFallaDto(fa)
+                                        return (
+                                            <FilaPendiente
+                                                key={`f_${fa.id}`}
+                                                icono='exclamation-triangle'
+                                                titulo={t.titulo}
+                                                detalle={`Falla N.º ${fa.id} · desde ${formatoFecha(fa.fechaReporte)}`}
+                                                deshabilitado={deBaja}
+                                                onPress={() => {
+                                                    setAviso(null)
+                                                    navigation.navigate('FlotaComprobanteScreen', {
+                                                        camionId, destino: 'FALLA', referenciaId: fa.id, resumen: t.titulo
+                                                    })
+                                                }}
+                                            />
+                                        )
+                                    })}
                                 </View>
                             }
 

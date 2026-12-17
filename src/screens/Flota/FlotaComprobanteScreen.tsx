@@ -1,6 +1,6 @@
 // Flota · Agregar la foto del comprobante a un mantenimiento o a una carga de combustible ya registrados (PLAN §8 R4, §9 A2/A4).
 // Se abre desde la ficha del camion (tarjeta de comprobantes pendientes > "Agregar foto").
-// destino MANTENIMIENTO (default, 1..5 fotos) o COMBUSTIBLE (factura de la gasolinera, 1..2 fotos).
+// destino MANTENIMIENTO (default, 1..5 fotos), COMBUSTIBLE (factura de la gasolinera, 1..2) o FALLA (falla sin foto, 1..3).
 // Sube cada foto con POST AgregarArchivo (destino + referenciaId).
 // Las fotos que ya subieron no se reenvian al reintentar; al terminar vuelve a la ficha con aviso.
 import { StackScreenProps } from '@react-navigation/stack'
@@ -11,10 +11,17 @@ import { RootStackParams } from '../../navigation/navigation'
 import Header from '../../components/Header'
 import { WMSContext } from '../../context/WMSContext'
 import { flotaAgregarArchivo, flotaContarArchivos } from '../../api/WMSApiFlota'
-import { FotoLocal } from '../../interfaces/Flota/FlotaInterface'
-import { MAX_FOTOS_COMBUSTIBLE, MAX_FOTOS_MANTENIMIENTO, interpretarError } from './flotaLogica'
+import { DestinoArchivo, FotoLocal } from '../../interfaces/Flota/FlotaInterface'
+import { MAX_FOTOS_COMBUSTIBLE, MAX_FOTOS_FALLA, MAX_FOTOS_MANTENIMIENTO, interpretarError } from './flotaLogica'
 import { Aviso, AvisoFlota, C, Chip, ModalConfirmar, est, reproducir } from './componentes/FlotaComun'
 import { CapturaFotos } from './componentes/CapturaFotos'
+
+// Textos por destino: comprobante de mantenimiento, factura de combustible o foto de una falla (2026-12-17)
+const TEXTOS: Record<DestinoArchivo, { max: number, nombre: string, titulo: string, estado: string, foto: string, boton: string, otra: string, pagina: string, consejo: string, articulo: string, sinFoto: string }> = {
+    MANTENIMIENTO: { max: MAX_FOTOS_MANTENIMIENTO, nombre: 'Mantenimiento', titulo: 'Comprobante', estado: 'MANTENIMIENTO SIN COMPROBANTE', foto: 'Foto de la factura u orden del taller', boton: 'Tomar foto del comprobante', otra: 'Otra página', pagina: 'Pág.', consejo: 'Ponga la factura sobre una superficie plana. Que se vea completa: taller, fecha, n.º y total.', articulo: 'al mantenimiento', sinFoto: 'el mantenimiento sigue sin comprobante' },
+    COMBUSTIBLE: { max: MAX_FOTOS_COMBUSTIBLE, nombre: 'Carga de combustible', titulo: 'Comprobante', estado: 'CARGA SIN FOTO DE LA FACTURA', foto: 'Foto de la factura de la gasolinera', boton: 'Tomar foto de la factura', otra: 'Otra página', pagina: 'Pág.', consejo: 'Ponga la factura sobre una superficie plana. Que se vea completa: gasolinera, fecha, galones y total.', articulo: 'a la carga', sinFoto: 'la carga sigue sin factura' },
+    FALLA: { max: MAX_FOTOS_FALLA, nombre: 'Falla', titulo: 'Foto de la falla', estado: 'FALLA SIN FOTO', foto: 'Foto de la parte que falla', boton: 'Tomar foto de la falla', otra: 'Otra foto', pagina: 'Foto', consejo: 'Acérquese a la parte que falla con buena luz. Una foto de cerca y otra donde se vea en qué parte del camión está.', articulo: 'a la falla', sinFoto: 'la falla sigue sin foto' },
+}
 
 type props = StackScreenProps<RootStackParams, 'FlotaComprobanteScreen'>
 
@@ -25,9 +32,9 @@ export const FlotaComprobanteScreen: FC<props> = ({ navigation, route }) => {
     const { camionId, resumen } = route.params
     const destino = route.params.destino ?? 'MANTENIMIENTO'
     const referenciaId = route.params.referenciaId ?? route.params.mantenimientoId ?? 0
-    const esCarga = destino === 'COMBUSTIBLE'
-    const maxFotos = esCarga ? MAX_FOTOS_COMBUSTIBLE : MAX_FOTOS_MANTENIMIENTO
-    const nombre = esCarga ? 'Carga de combustible' : 'Mantenimiento'
+    const t = TEXTOS[destino] ?? TEXTOS.MANTENIMIENTO
+    const maxFotos = t.max
+    const nombre = t.nombre
 
     const [fotos, setFotos] = useState<FotoLocal[]>([])        // por subir
     const [subidas, setSubidas] = useState<number>(0)          // ya guardadas en el servidor
@@ -58,7 +65,7 @@ export const FlotaComprobanteScreen: FC<props> = ({ navigation, route }) => {
             name: 'FlotaCamionScreen',
             params: {
                 camionId,
-                aviso: `Comprobante agregado ${esCarga ? 'a la carga' : 'al mantenimiento'} ${referenciaId} (${total} ${total === 1 ? 'foto' : 'fotos'}).`
+                aviso: `${destino === 'FALLA' ? 'Foto agregada' : 'Comprobante agregado'} ${t.articulo} ${referenciaId} (${total} ${total === 1 ? 'foto' : 'fotos'}).`
             },
             merge: true
         })
@@ -120,18 +127,18 @@ export const FlotaComprobanteScreen: FC<props> = ({ navigation, route }) => {
 
     return (
         <View style={est.pantalla}>
-            <Header texto1='' texto2='Comprobante' texto3={`${nombre} N.º ${referenciaId}`} />
+            <Header texto1='' texto2={t.titulo} texto3={`${nombre} N.º ${referenciaId}`} />
             <View style={est.contenido}>
                 <ScrollView contentContainerStyle={est.scroll} keyboardShouldPersistTaps='handled'>
                     <Aviso aviso={aviso} />
 
                     <View style={est.tarjeta}>
-                        <Text style={est.terciario}>{esCarga ? 'CARGA SIN FOTO DE LA FACTURA' : 'MANTENIMIENTO SIN COMPROBANTE'}</Text>
+                        <Text style={est.terciario}>{t.estado}</Text>
                         <Text style={[est.titulo, { marginTop: 2 }]}>{resumen}</Text>
                     </View>
 
                     <View style={[est.fila, { marginTop: 12 }]}>
-                        <Text style={est.secundario}>{esCarga ? 'Foto de la factura de la gasolinera' : 'Foto de la factura u orden del taller'}</Text>
+                        <Text style={est.secundario}>{t.foto}</Text>
                         <Chip
                             texto={`${fotos.length + subidas} de ${maxFotos} fotos`}
                             color={fotos.length + subidas > 0 ? C.ok : C.texto2}
@@ -153,9 +160,9 @@ export const FlotaComprobanteScreen: FC<props> = ({ navigation, route }) => {
                             fotos={fotos}
                             onChange={f => { setFotos(f); setAviso(null) }}
                             max={maxPendientes}
-                            textoBoton={esCarga ? 'Tomar foto de la factura' : 'Tomar foto del comprobante'}
-                            textoOtra='Otra página'
-                            etiqueta={i => `Pág. ${subidas + i + 1}`}
+                            textoBoton={t.boton}
+                            textoOtra={t.otra}
+                            etiqueta={i => `${t.pagina} ${subidas + i + 1}`}
                             onError={m => { reproducir('error'); setAviso({ tipo: 'error', texto: m }) }}
                             deshabilitado={enviando}
                         />
@@ -166,9 +173,8 @@ export const FlotaComprobanteScreen: FC<props> = ({ navigation, route }) => {
                     {fotos.length === 0 && subidas === 0 &&
                         <>
                             <Text style={est.seccion}>Para que se lea bien</Text>
-                            <Text style={est.secundario}>• Ponga la factura sobre una superficie plana.</Text>
-                            <Text style={est.secundario}>• Que se vea completa: {esCarga ? 'gasolinera, fecha, galones' : 'taller, fecha, n.º'} y total.</Text>
-                            <Text style={est.secundario}>• Si tiene varias páginas, una foto por página (máx. {maxFotos}).</Text>
+                            <Text style={est.secundario}>• {t.consejo}</Text>
+                            <Text style={est.secundario}>• Máximo {maxFotos} {maxFotos === 1 ? 'foto' : 'fotos'}.</Text>
                         </>
                     }
                 </ScrollView>
@@ -195,7 +201,7 @@ export const FlotaComprobanteScreen: FC<props> = ({ navigation, route }) => {
             <ModalConfirmar
                 visible={salida !== null}
                 titulo='¿Salir sin subir las fotos?'
-                texto={`Tiene ${fotos.length} ${fotos.length === 1 ? 'foto tomada' : 'fotos tomadas'} sin guardar. Si sale se pierden${subidas > 0 ? ' (las ya guardadas se conservan).' : ` y ${esCarga ? 'la carga' : 'el mantenimiento'} sigue sin comprobante.`}`}
+                texto={`Tiene ${fotos.length} ${fotos.length === 1 ? 'foto tomada' : 'fotos tomadas'} sin guardar. Si sale se pierden${subidas > 0 ? ' (las ya guardadas se conservan).' : ` y ${t.sinFoto}.`}`}
                 onCerrar={() => setSalida(null)}
                 botones={[
                     { texto: 'Seguir aquí', tipo: 'primario', onPress: () => setSalida(null) },

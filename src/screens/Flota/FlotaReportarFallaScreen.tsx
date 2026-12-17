@@ -1,6 +1,6 @@
 // Flota · Reportar falla fuera del checklist (mockup 19-21; C27b, PLAN §9 A5).
 // 1) Elegir el punto: items de la plantilla del camion por grupo, u "Otra falla".
-// 2) Foto (1-3, obligatoria: es la evidencia), que tiene y gravedad (Critico preselecciona, SiempreNoCircular obliga — C27a).
+// 2) Foto (0-3, opcional desde 2026-12-17: sin foto queda pendiente y se agrega desde la ficha), que tiene y gravedad (Critico preselecciona, SiempreNoCircular obliga — C27a).
 // 3) Resultado sin flecha atras; si quedo NO DEBE CIRCULAR, aviso del correo inmediato (C20).
 // Envio multipart (C25) con claveCliente; sin red los datos y fotos siguen en pantalla y se reintenta con la misma clave.
 import { StackScreenProps } from '@react-navigation/stack'
@@ -15,7 +15,7 @@ import { flotaChecklistFormulario, flotaEstadoCamion, flotaReportarFalla } from 
 import { FlotaCamionDto, FlotaChecklistItemFormDto, FlotaRegistroRespuestaDto, GravedadFalla } from '../../interfaces/Flota/FlotaInterface'
 import {
     CHIPS_FALLA, FormularioReportarFalla, MAX_DETALLE_FALLA, MAX_FOTOS_FALLA, agruparItems, armarRequestReportarFalla,
-    formatoDiaMes, generarClaveCliente, gravedadInicial, interpretarError, validarReportarFalla
+    MENSAJE_FALLA_SIN_FOTO, formatoDiaMes, generarClaveCliente, gravedadInicial, interpretarError, validarReportarFalla
 } from './flotaLogica'
 import { Aviso, AvisoFlota, C, EncabezadoSinAtras, Etiqueta, FilaFalla, ModalConfirmar, est, reproducir } from './componentes/FlotaComun'
 import { CapturaFotos } from './componentes/CapturaFotos'
@@ -68,6 +68,7 @@ export const FlotaReportarFallaScreen: FC<props> = ({ navigation, route }) => {
     const [aviso, setAviso] = useState<AvisoFlota | null>(null)
     const [enviando, setEnviando] = useState<boolean>(false)
     const [fallaRed, setFallaRed] = useState<boolean>(false)
+    const [sinFotoOk, setSinFotoOk] = useState<boolean>(false)   // 2026-12-17: segundo toque = enviar la falla sin foto
     const [respuesta, setRespuesta] = useState<FlotaRegistroRespuestaDto | null>(null)
     const [salida, setSalida] = useState<any>(null)   // accion de navegacion pendiente (beforeRemove)
 
@@ -137,6 +138,7 @@ export const FlotaReportarFallaScreen: FC<props> = ({ navigation, route }) => {
 
     const cambiar = (cambios: Partial<FormularioReportarFalla>) => {
         setForm(f => ({ ...f, ...cambios }))
+        if (cambios.fotos) setSinFotoOk(false)
         setAviso(null)
     }
 
@@ -146,6 +148,12 @@ export const FlotaReportarFallaScreen: FC<props> = ({ navigation, route }) => {
         if (error) {
             reproducir('error')
             setAviso({ tipo: 'error', texto: error })
+            return
+        }
+        // reintento tras falta de red: no se vuelve a preguntar
+        if (form.fotos.length === 0 && !sinFotoOk && !fallaRed) {
+            setSinFotoOk(true)
+            setAviso({ tipo: 'alerta', texto: MENSAJE_FALLA_SIN_FOTO })
             return
         }
         setEnviando(true)
@@ -284,7 +292,7 @@ export const FlotaReportarFallaScreen: FC<props> = ({ navigation, route }) => {
                             </>
                         }
 
-                        <Text style={est.etiquetaCampo}>{form.otra ? '2' : '1'}. Foto de la falla <Text style={{ fontWeight: '400' }}>(obligatoria, hasta {MAX_FOTOS_FALLA})</Text></Text>
+                        <Text style={est.etiquetaCampo}>{form.otra ? '2' : '1'}. Foto de la falla <Text style={{ fontWeight: '400' }}>(opcional, hasta {MAX_FOTOS_FALLA})</Text></Text>
                         <CapturaFotos
                             fotos={form.fotos}
                             onChange={fotos => cambiar({ fotos })}
@@ -365,7 +373,7 @@ export const FlotaReportarFallaScreen: FC<props> = ({ navigation, route }) => {
                     <Pressable style={[est.boton, est.botonPeligro, enviando && est.botonDeshabilitado]} disabled={enviando} onPress={enviar}>
                         {enviando && <ActivityIndicator color='#FFFFFF' style={{ marginRight: 8 }} />}
                         <Text style={est.botonPrimarioTexto}>
-                            {enviando ? `Enviando... (subiendo ${form.fotos.length} ${form.fotos.length === 1 ? 'foto' : 'fotos'})` : fallaRed ? 'Reintentar' : 'Enviar falla'}
+                            {enviando ? `Enviando... (subiendo ${form.fotos.length} ${form.fotos.length === 1 ? 'foto' : 'fotos'})` : fallaRed ? 'Reintentar' : sinFotoOk && form.fotos.length === 0 ? 'Enviar sin foto' : 'Enviar falla'}
                         </Text>
                     </Pressable>
                 </View>
